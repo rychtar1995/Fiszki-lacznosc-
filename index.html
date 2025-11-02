@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fiszki – Organizacja łączności w PSP</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f6fa;
+      color: #2f3640;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
+      padding: 20px;
+    }
+    .card {
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      width: 100%;
+      max-width: 780px;
+      padding: 30px;
+      text-align: center;
+    }
+    .title {
+      font-size: 1.2em;
+      margin-bottom: 10px;
+      opacity: .85;
+    }
+    .question {
+      font-size: 1.35em;
+      margin-bottom: 16px;
+      font-weight: bold;
+    }
+    .answer {
+      font-size: 1.08em;
+      color: #273c75;
+      display: none;
+      margin-bottom: 20px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 10px;
+    }
+    button {
+      background-color: #40739e;
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 1em;
+    }
+    button:hover { background-color: #487eb0; }
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: .95em;
+      color: #555;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .progress {
+      height: 8px;
+      background: #eee;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress > div {
+      height: 100%;
+      width: 0%;
+      background: #40739e;
+      transition: width .2s ease;
+    }
+    .muted { opacity: .75; }
+    .footer {
+      margin-top: 16px;
+      font-size: .9em;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="title">Fiszki – Organizacja łączności w PSP</div>
+    <div class="meta">
+      <div id="counter" class="muted">Fiszka 1 / 1</div>
+      <div class="progress" style="flex:1; min-width: 180px;"><div id="bar"></div></div>
+      <label class="muted"><input type="checkbox" id="shuffle"> Losuj</label>
+    </div>
+
+    <div id="question" class="question"></div>
+    <div id="answer" class="answer"></div>
+
+    <div class="controls">
+      <button id="showBtn">Pokaż odpowiedź (Spacja)</button>
+      <button id="nextBtn">Następna (→)</button>
+      <button id="prevBtn">Poprzednia (←)</button>
+      <button id="resetBtn">Reset postępu</button>
+    </div>
+    <div class="footer muted">Porada: używaj klawiszy strzałek oraz spacji.</div>
+  </div>
+
+  <script>
+    const baseFlashcards = [
+      // DEFINICJE OGÓLNE
+      {q: "Dane radiowe – co obejmują?", a: "Numer/nazwa sieci, nazwa użytkownika, numer kanału radiowego, kryptonimy i sygnały radiowe."},
+      {q: "Kierunek radiowy – definicja", a: "Sposób organizacji łączności między dwiema stacjami radiowymi według wspólnych danych radiowych."},
+      {q: "Sieć radiowa – definicja", a: "Zespół ≥3 stacji radiowych pracujących wg wspólnych danych radiowych."},
+      {q: "Sieć stała vs ruchoma", a: "Stała – stacje stałe. Ruchoma – co najmniej jedna stacja mobilna."},
+      {q: "Sieć ruchoma o stałym obszarze pracy", a: "Stacje utrzymują łączność ze stacją stałą na ściśle określonym, niezmiennym terenie."},
+      {q: "Sieć ruchoma o zmiennym obszarze pracy", a: "Stacje utrzymują łączność między sobą na nieokreślonym z góry terenie działania."},
+
+      // SKKP/SKKM/SKKW/SKKG
+      {q: "SKKP/SKKM/SKKW/SKKG – rozwinięcie", a: "Stanowisko Kierowania Komendanta Powiatowego/Miejskiego/Wojewódzkiego/Głównego."},
+
+      // SIECI – CHARAKTERYSTYKI I DYSPONENCI
+      {q: "KSW – przeznaczenie", a: "Ogólnopolska sieć do alarmowania, wywołania, powiadomienia i współpracy; także zgłoszenia przybycia sił spoza powiatu/województwa."},
+      {q: "KSW – dysponent i nadzór", a: "Dysponent: Komendant Wojewódzki PSP. Nadzór: KDR na miejscu, SKKP/SKKM w powiecie, SKKW w województwie."},
+      {q: "Sieć Wojewódzka (PW) – przeznaczenie", a: "Koordynacja na szczeblu stanowisk kierowania PSP, łączność SKKW ze stacjami w dyspozycji KW PSP."},
+      {q: "PW – dysponent i nadzór", a: "Dysponent: KW PSP. Nadzór: SKKW."},
+      {q: "Sieć Powiatowa (PR) – rola", a: "Łączność SKKP/SKKM ze stacjami w powiecie; ma zapewnić pokrycie relacji SKKP/SKKM–stacja przewoźna na obszarze powiatu."},
+      {q: "PR – dysponent i nadzór", a: "Dysponent: KP/KM PSP. Nadzór: SKKP/SKKM w powiecie; KW nadzoruje sieci powiatowe w województwie."},
+      {q: "Sieć Szkolna (KS) – przeznaczenie", a: "Łączność stacji Szkoły PSP z innymi stacjami w jej dyspozycji."},
+      {q: "KS – dysponent/nadzór", a: "Dysponent: Komendant Szkoły PSP. Nadzór: Punkt Alarmowy Komendanta Szkoły PSP."},
+      {q: "Sieć Szkolno‑Dydaktyczna (KSD)", a: "Ruchoma, stały obszar pracy; do potrzeb szkolnych i dydaktycznych szkół PSP."},
+      {q: "KSD – dysponent/nadzór", a: "Dysponent i nadzór: Komendant Szkoły PSP."},
+      {q: "KWOS – co to?", a: "Sieć Dydaktyczno‑Szkoleniowa wojewódzkich ośrodków (ruchoma, stały obszar)."},
+      {q: "KWOS – dysponent/nadzór", a: "Dysponent i nadzór: Naczelnik Ośrodka Szkolenia."},
+      {q: "PG – Sieć Komendy Głównej", a: "Stały obszar (Warszawa), łączność stacji stałej z ruchomymi w dyspozycji KG PSP."},
+      {q: "PG – dysponent/nadzór", a: "Dysponent: Dyrektor Biura KG PSP ds. łączności. Nadzór: SKKG."},
+      {q: "PA – Sieć Alarmowa – cel", a: "Tylko do uruchamiania systemów selektywnego alarmowania (SKKP/SKKM ↔ jednostki)."},
+      {q: "PA – dysponent/nadzór", a: "Dysponent: KP/KM PSP. Nadzór w powiecie: KP/KM PSP; w województwie: KW PSP."},
+      {q: "ST – Radiowe Łącze Sterowania – rola", a: "Zapewnienie zasięgów dzięki stacjom retransmisyjnym w paśmie UKF."},
+      {q: "ST – dysponent/nadzór", a: "Dysponent częstotliwości: Dyrektor Biura KG PSP ds. łączności. Nadzór: KW PSP."},
+      {q: "KO – Operacyjny Kierunek Radiowy", a: "Doraźne łącze bezpośrednie SKKP/SKKM ↔ sztab KDR."},
+      {q: "KO – dysponent/nadzór", a: "Dysponent: SKKG. Nadzór: właściwe stanowisko kierowania PSP zestawiające łącze."},
+      {q: "KDW – Sieć Dowodzenia i Współdziałania – cel", a: "Doraźna podczas akcji; łączność dowodzenia i współdziałania pomiędzy siłami własnymi i współdziałającymi."},
+      {q: "KDW – dysponent/nadzór", a: "Dysponent: SKKW. Nadzór: KDR."},
+      {q: "KRG – Sieć Ratowniczo‑Gaśnicza – cel", a: "Łączność w rejonie akcji ratowniczo‑gaśniczej."},
+      {q: "KRG – dysponent/nadzór", a: "Dysponent: KW (woj.), SKKP/SKKM (powiat). Nadzór: KDR (miejsce), SKKP/SKKM (powiat), KW (woj.)."},
+      {q: "KSWL – przeznaczenie", a: "Krajowa Sieć Współdziałania ze Statkami Powietrznymi – łączność jednostek PSP z statkami powietrznymi (HEMS itp.)."},
+      {q: "KSWL – dysponent/nadzór", a: "Dysponent: KW PSP. Nadzór: KDR (miejsce), SKKP/SKKM (powiat), SKKW (woj.)."},
+      {q: "KSH – przeznaczenie", a: "Sieć ruchoma typu otwartego dla doraźnej łączności z obozami harcerskimi w sytuacjach wymagających działań PSP/OSP."},
+      {q: "KSH – dysponent/nadzór", a: "Dysponent: KP/KM PSP. Nadzór: KDR (miejsce), SKKP/SKKM (powiat), KW (woj.)."},
+      {q: "RSR – Radiowa Sieć Retransmisyjna – rola", a: "Ruchoma, wykorzystuje mobilną stację retransmisyjną dla zwiększenia zasięgu na potrzeby KDR."},
+      {q: "RSR – dysponent/nadzór", a: "Dysponent: SKKW. Nadzór: KDR."},
+      {q: "Sieci współdziałania z innymi podmiotami – przykład", a: "MSWiA‑B112, ogólnopolska sieć PRM; zasady pracy określa dysponent danej sieci."},
+
+      // KRYPTONIMY I SYGNAŁY
+      {q: "Kryptonim radiowy – funkcja", a: "Umowny znak rozpoznawczy maskujący przynależność służbową, zapewnia jednoznaczną identyfikację nadawcy i odbiorcy."},
+      {q: "Formy kryptonimów – rodzaje", a: "Indywidualne/grupowe (lit.-cyf.), okólnikowe (słowa), alarmowe (słowa/cyfry), współdziałania (słowa + grupy cyfr)."},
+      {q: "Przykłady kryptonimów: okólnikowe", a: "OMEGA (we wszystkich poza KSW), GRANIT (tylko w KSW)."},
+      {q: "Przykłady kryptonimów: alarmowe", a: "RATUNEK – bezpośrednie zagrożenie życia/zdrowia; GEJZER – nakaz alarmowego opuszczenia strefy."},
+      {q: "KARAT – znaczenie", a: "Kierujący Działaniem Ratowniczym (KDR)."},
+      {q: "REDUTA – znaczenie", a: "Rejon koncentracji / punkt przyjęcia sił i środków (PPSiŚ)."},
+      {q: "NIAGARA 1/2/… – znaczenie", a: "Stanowisko wodne."},
+      {q: "DARIA 1/2/… – znaczenie", a: "Dowódca zastępu/sekcji (dowódca odcinka bojowego)."},
+      {q: "STOPER 1/2/… – znaczenie", a: "Stanowisko ratownicze zastępu/sekcji."},
+      {q: "Zasada użycia kryptonimów", a: "Stosować uzgodniony schemat; dopuszczalne doraźne kryptonimy lub połączenie rozwiązań; na KRG możliwe imiona dla skrócenia."},
+
+      // ZASADY KORESPONDENCJI
+      {q: "Zasada ogólna pracy radiowej", a: "Minimum czasu nadawania – maksimum treści."},
+      {q: "Czego nie przekazywać jawnie?", a: "Stopni służbowych, nazwisk funkcyjnych, nazw/czynności poufnych."},
+      {q: "Forma zwracania się do korespondentów", a: "Używamy formy \"TY\"."},
+      {q: "Przed nadawaniem – co sprawdzić?", a: "Czy kanał roboczy nie jest zajęty."},
+      {q: "Wywołanie – format", a: "[kryptonim korespondenta] – TU – [kryptonim własny] – ODBIÓR. Np. ‘DF201-00, TU DF300-00, ODBIÓR’."},
+      {q: "Zgłoszenie na wywołanie – format", a: "TU – [kryptonim własny] – ODBIÓR. Np. ‘TU DF201-00, ODBIÓR’."},
+      {q: "Gdy wywołuje kilka stacji – format", a: "TU – [kryptonim własny] – ZGŁASZAM SIĘ DLA – [jedna ze stacji] – ODBIÓR."},
+      {q: "Wywołanie w sieci KSW – format", a: "GRANIT – TU – [kryptonim własny] – ODBIÓR."},
+      {q: "Okólnik – zapowiedź", a: "OMEGA – TU – [kryptonim własny] – PRZYGOTOWAĆ SIĘ DO ODBIORU (po ~1 min informacja okólnikowa)."},
+      {q: "Brak odpowiedzi korespondenta – procedura", a: "Powtórzyć max 2×; kolejne po 2–3 min; potem próbować przez inną stację."},
+      {q: "Stacja ruchoma bez łączności – co zrobić?", a: "Zmienic lokalizację i ponowić wywołanie; ew. przez innego korespondenta."},
+
+      // DYSCYPLINA PRACY RADIOWEJ
+      {q: "Zakaz w korespondencji", a: "Imiona, nazwiska i funkcje zamiast kryptonimów (wyjątek: kanały KRG)."},
+      {q: "Okólniki – kiedy stosować?", a: "Do ważnych informacji ogólnych (np. podział na OB, zmiany/przydział kanałów)."},
+      {q: "Alternatywy dla UKF – kiedy?", a: "Tylko przy braku łączności radiowej UKF (np. GSM)."},
+      {q: "KSWL a HEMS – zasada", a: "KSWL jest podstawowym kanałem (np. U02) do współpracy strażak – zespół HEMS."},
+
+      // ŁĄCZNOŚĆ W PRZEJAZDACH
+      {q: "Korespondencja w granicach powiatu (przejazd)", a: "Prowadzimy na kanale powiatowym PR; przy opuszczaniu powiatu – zgłosić i przejść na KSW."},
+      {q: "Po przejściu na KSW – z kim łączność?", a: "Z najbliższym SK prowadzącym nasłuch KSW; brak potrzeby znajomości kanału PR danego powiatu."},
+      {q: "Rola PPSiŚ wobec przybywających spoza powiatu", a: "Przygotować korespondencję na KSW, bo na tym kanale zgłaszają przybycie zastępy z zewnątrz."},
+      {q: "Kolumna sił i środków – kanały", a: "Dowódca ↔ SK KW PSP/PPSiŚ na KSW (radio przewoźne); dowódca ↔ zastępy w kolumnie na jednym z KRG (radio nasobne)."},
+
+      // POZIOMY KIEROWANIA I ORGANIZACJA
+      {q: "Poziom interwencyjny – istota", a: "W strefie zagrożenia/działań; siły ≤ 1 kompania; bezpieczeństwo ratowników."},
+      {q: "Łączność na poziomie interwencyjnym – kanały", a: "Dowódca zastępu ↔ SK na PR; ratownicy na KRG."},
+      {q: "Poziom taktyczny – istota", a: "Na granicy/poza strefą; realizacja taktyk/strategii; siły ≤ 1 batalion lub z SGR."},
+      {q: "Poziom strategiczny – istota", a: "Określenie strategii, nadzór nad taktycznym; siły COO/wojewódzkie, >1 batalion."},
+      {q: "Gdy OB ≥ 2 – jak organizować łączność?", a: "Dodatkowe kanały KRG na OB; KDR ↔ dowódcy OB na KDW; PPSiŚ ↔ KDR na KDW; jednostki przybywające ↔ PPSiŚ na KSW."},
+      {q: "PPSiŚ a PR – kiedy można?", a: "Gdy dysponowane są siły tylko z terenu tego samego powiatu."},
+      {q: "Korespondencja KDR ↔ SK – kanał", a: "Na PR lub przez KO (po uzgodnieniu ze stanowiskami kierowania)."},
+      {q: "Dysponenci: KO, KDW, KRG – przypomnienie", a: "KO: SKKG; KDW: SKKW; KRG: SKKP/SKKM. Uzgodnić chęć wykorzystania!"},
+
+      // ALTERNATYWNE ŚRODKI I TECHNIKI
+      {q: "Łączność sygnalizacyjna – definicja", a: "Komendy/rozkazy, alarmowanie/powiadamianie sygnałami wzrokowymi, dźwiękowymi, czuciowymi oraz środkami technicznymi."},
+      {q: "Łączność środkami ruchomymi – definicja", a: "Przekazywanie informacji/meldunków przez gońców pieszych lub z użyciem transportu."},
+      {q: "GSM – kiedy stosować?", a: "Wyłącznie jako alternatywa przy braku łączności radiowej UKF."},
+
+      // EFEKTY KSZTAŁCENIA – PIGUŁA
+      {q: "Jak złożyć meldunek o przybyciu do pożaru? (skrót)", a: "Kto? Skąd? Gdzie? Co zastano? Co zrobiono? Potrzeby; zgodnie z formatem korespondencji (PR/KRG)."},
+      {q: "Meldunek z rozpoznania – co zawiera?", a: "Rodzaj zdarzenia, zagrożenia, siły/środki, potrzeby, decyzje; zgodnie z zasadą: krótko i treściwie."},
+      {q: "Schemat łączności – do czego służy?", a: "Wizualizacja przydziału kanałów/sieci i relacji dowodzenia/współdziałania na akcji."},
+
+      // MINI-QUIZY PRAKTYCZNE
+      {q: "Jak zapowiesz okólnik w 3 krokach?", a: "OMEGA – TU – [kryptonim własny] – PRZYGOTOWAĆ SIĘ DO ODBIORU (po ~1 min: treść)."},
+      {q: "Przykład poprawnego wywołania korespondenta", a: "‘DF201-00, TU DF300-00, ODBIÓR’."},
+      {q: "Komu zgłasza się zastęp przybyły spoza powiatu?", a: "Do właściwego SKKP/SKKM na KSW lub do PPSiŚ (koordynacja przyjęcia pojazdów)."},
+      {q: "Która sieć do współpracy ze statkami powietrznymi?", a: "KSWL (podstawowy kanał do współpracy z HEMS)."},
+      {q: "Kiedy wolno użyć imion zamiast kryptonimów?", a: "Na kanałach KRG – dla skrócenia zajęcia pasma."},
+      {q: "Co robisz, gdy kanał jest zajęty?", a: "Czekasz na wolne pasmo; dopiero wtedy nadawanie."},
+      {q: "Jaki kanał dla KDR ↔ dowódcy OB przy ≥2 odcinkach?", a: "KDW."}
+    ];
+
+    // Utilities
+    const $ = (id) => document.getElementById(id);
+    const questionDiv = $("question");
+    const answerDiv = $("answer");
+    const showBtn = $("showBtn");
+    const nextBtn = $("nextBtn");
+    const prevBtn = $("prevBtn");
+    const resetBtn = $("resetBtn");
+    const counter = $("counter");
+    const bar = $("bar");
+    const shuffleToggle = $("shuffle");
+
+    let order = [...baseFlashcards.keys()];
+    let idx = 0;
+    let seen = new Set();
+
+    function shuffleArray(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+    }
+
+    function applyShuffle() {
+      order = [...baseFlashcards.keys()];
+      if (shuffleToggle.checked) shuffleArray(order);
+      idx = 0;
+      seen = new Set();
+      render();
+    }
+
+    function render() {
+      const currentIndex = order[idx];
+      const card = baseFlashcards[currentIndex];
+      questionDiv.textContent = card.q;
+      answerDiv.textContent = card.a;
+      answerDiv.style.display = 'none';
+      seen.add(currentIndex);
+      counter.textContent = `Fiszka ${idx + 1} / ${order.length}`;
+      const progress = Math.round(((idx) / (order.length - 1)) * 100);
+      bar.style.width = (order.length === 1 ? 100 : progress) + '%';
+    }
+
+    showBtn.addEventListener('click', () => {
+      answerDiv.style.display = (answerDiv.style.display === 'none') ? 'block' : 'none';
+    });
+
+    nextBtn.addEventListener('click', () => {
+      idx = (idx + 1) % order.length;
+      render();
+    });
+
+    prevBtn.addEventListener('click', () => {
+      idx = (idx - 1 + order.length) % order.length;
+      render();
+    });
+
+    resetBtn.addEventListener('click', () => {
+      applyShuffle();
+    });
+
+    shuffleToggle.addEventListener('change', applyShuffle);
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') { e.preventDefault(); showBtn.click(); }
+      else if (e.key === 'ArrowRight') nextBtn.click();
+      else if (e.key === 'ArrowLeft') prevBtn.click();
+    });
+
+    // Init
+    applyShuffle();
+  </script>
+</body>
+</html>
